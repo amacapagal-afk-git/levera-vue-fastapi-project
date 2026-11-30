@@ -1,6 +1,7 @@
 from sqlalchemy import Column, Integer, String
 from database import Base
 
+
 class User(Base):
     __tablename__ = "users"
 
@@ -9,3 +10,5 @@ class User(Base):
     last_name = Column(String, index=True)
     email = Column(String, unique=True, index=True)
     phone_number = Column(String, index=True)
+    username = Column(String, unique=True, index=True)
+    hashed_password = Column(String)
