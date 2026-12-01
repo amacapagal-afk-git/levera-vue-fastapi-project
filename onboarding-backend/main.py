@@ -60,6 +60,13 @@ async def update_user(user_id: int, user: UserUpdate, db: db_dependency):
         setattr(db_user, key, value)
     if password is not None:
         db_user.hashed_password = get_password_hash(password)
+        db.query(model.RefreshToken).filter(
+            model.RefreshToken.user_id == user_id,
+            model.RefreshToken.revoked.is_(False),
+        ).update(
+            {model.RefreshToken.revoked: True},
+            synchronize_session=False,
+        )
     db.commit()
     return {"message": "User updated successfully"}
 
@@ -69,6 +76,9 @@ async def delete_user(user_id: int, db: db_dependency):
     db_user = db.query(model.User).filter(model.User.id == user_id).first()
     if not db_user:
         raise HTTPException(status_code=404, detail="User not found")
+    db.query(model.RefreshToken).filter(
+        model.RefreshToken.user_id == user_id
+    ).delete(synchronize_session=False)
     db.delete(db_user)
     db.commit()
     return {"message": "User deleted successfully"}

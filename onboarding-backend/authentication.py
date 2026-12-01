@@ -41,7 +41,7 @@ def get_current_user(
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         username = payload.get("sub")
-        if not isinstance(username, str):
+        if not isinstance(username, str) or payload.get("token_type") != "access":
             raise credentials_exception
         token_data = TokenData(username=username)
     except JWTError:
