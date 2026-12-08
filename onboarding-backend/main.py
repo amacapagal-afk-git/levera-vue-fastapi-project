@@ -1,18 +1,45 @@
 import os
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from redis.asyncio import Redis
 from sqlalchemy.orm import Session
 
 import model
 from authentication import get_db
 from database import engine
+from rate_limiter import RedisRateLimitMiddleware
 from routes import router as auth_router
 from schemas import UserCreate, UserResponse, UserUpdate
 from utils import get_password_hash
 
-app = FastAPI()
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    redis_client = Redis.from_url(
+        os.getenv("REDIS_URL", "redis://localhost:6379/0"),
+        decode_responses=True,
+    )
+    app.state.redis = redis_client
+    try:
+        yield
+    finally:
+        await redis_client.aclose()
+
+
+rate_limit_requests = int(os.getenv("RATE_LIMIT_REQUESTS", "100"))
+rate_limit_window_seconds = int(os.getenv("RATE_LIMIT_WINDOW_SECONDS", "60"))
+if rate_limit_requests <= 0 or rate_limit_window_seconds <= 0:
+    raise ValueError("Rate-limit requests and window must be positive integers")
+
+app = FastAPI(lifespan=lifespan)
+app.add_middleware(
+    RedisRateLimitMiddleware,
+    limit=rate_limit_requests,
+    window_seconds=rate_limit_window_seconds,
+)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[os.getenv("FRONTEND_ORIGIN", "http://localhost:5173")],
